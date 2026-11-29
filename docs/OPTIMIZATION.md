@@ -2,7 +2,9 @@
 
 > **Scope:** Internal engineering record for the cross-repo optimization work on the `rusty-conduit-series` workspace and its five member repositories. For workspace setup and cross-repo rules, see [WORKSPACE.md](WORKSPACE.md) and [DOX.md](../DOX.md).
 >
-> **Status (2026-11-30):** Roadmap Phases 1–4b and the follow-ups `F-01` to `F-08` are complete. `rusty-conduit-engine` `v0.8.0` (`702643d`) is released, and all four consumers pin `tag = "v0.8.0"`. What remains is the open follow-ups in [section 4](#4-open-follow-ups). The original findings, with file and line references from the review, are in Git history (`ff0f723`).
+> **Status (2026-11-30):** Roadmap Phases 1–4b and the follow-ups `F-01` to `F-08` are complete. `rusty-conduit-engine` `v0.8.0` (`702643d`) is released, and all four consumers pin `tag = "v0.8.0"`. What remains is the open follow-ups in [section 4](#4-open-follow-ups).
+>
+> **Unreleased:** `F-01` and `F-02` are on `main` but in no release yet: `rusty-conduit-ssh` `36c09bd` is one commit past `v2.4.0`, and `rusty-conduit-gui` `c484300` is one commit past `v0.2.0-beta.9`. Releasing them (version bump, tag, release workflow) is a separate decision for the user; check `git log <latest tag>..main` in each repo first, in case more has landed since. The original findings, with file and line references from the review, are in Git history (`ff0f723`).
 
 ---
 
