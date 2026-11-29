@@ -2,7 +2,7 @@
 
 > **Scope:** Internal engineering record for the cross-repo optimization work on the `rusty-conduit-series` workspace and its five member repositories. For workspace setup and cross-repo rules, see [WORKSPACE.md](WORKSPACE.md) and [DOX.md](../DOX.md).
 >
-> **Status (2026-11-29):** Roadmap Phases 1–4b are complete. `rusty-conduit-engine` `v0.7.0` (`e7a3ad1`) is released, and all four consumers pin `tag = "v0.7.0"`. What remains is the open follow-ups in [section 4](#4-open-follow-ups-f-01--f-12). The original findings, with file and line references from the review, are in Git history (`ff0f723`).
+> **Status (2026-11-29):** Roadmap Phases 1–4b and the engine follow-ups `F-03` to `F-08` are complete. `rusty-conduit-engine` `v0.8.0` (`702643d`) is released, and all four consumers pin `tag = "v0.8.0"`. What remains is the open follow-ups in [section 4](#4-open-follow-ups). The original findings, with file and line references from the review, are in Git history (`ff0f723`).
 
 ---
 
@@ -14,7 +14,7 @@
 3. **Engine-first release discipline.** Any engine change to observable behavior or public API is recorded in `rusty-conduit-engine/docs/DIVERGENCE-LEDGER.md`, verified with `--locked` and `--no-default-features`, tagged, and then pinned uniformly across all four consumers.
 
 ### Decisions that stand
-1. **Shared CLI, test, and importer code lives behind opt-in engine features, not in a sixth repository.** `cli-support` (`fdlimit`, `preflight`, `shutdown_signal`, `app_version!`, shared `[mitm]` / `[logging]` file sections), `test-support`, and `import` (the AirSwitch / ZeroOmega / SwitchyOmega `.bak` importer). Default engine builds stay free of CLI dependencies, and the engine takes no `clap` or `toml`: `cli-support` needs only `rlimit`, `libc`, and tokio `signal`.
+1. **Shared CLI, test, and importer code lives behind opt-in engine features, not in a sixth repository.** `cli-support` (`fdlimit`, `preflight`, `shutdown_signal`, `app_version!`, shared `[mitm]` / `[logging]` file sections), `test-support`, and `import` (the AirSwitch / ZeroOmega / SwitchyOmega `.bak` importer). Default engine builds stay free of CLI dependencies, and the engine has no normal `clap` or `toml` dependency: `cli-support` needs only `rlimit`, `libc`, and tokio `signal`, and its `shared_cli_flags!` macro expands against each CLI's own `clap` (`clap` is an engine dev-dependency, for the macro's test).
 2. **Passive upstream cooldown on failover chains**, 3 s by default, `0s` disables. A failed primary in a multi-target chain is skipped during the window, with one probe once it ends. Single-target routes never skip, and nothing is cached.
 3. **The GUI runs only the v2 Proxy/Tunnel stack.** The one-way v1 → v2 data migration (`migrate_v2.rs`, `migration.rs`) stays, so old saves still load.
 4. **The GUI's Rust ↔ TypeScript IPC contract is hand-written and checked**, not generated (no `specta` or `ts-rs`). `src-tauri/ui/src/lib/commands.ts` maps every command to its result type; a Rust test keeps it in step with the command registry; CI type-checks real IPC responses against it.
@@ -41,6 +41,7 @@
 | 3b — Consumers adopt the engine | `P-11`, `B-07`, `M-01` deduplication, `M-02` in the GUI (engine routing types, engine importer, `notify` watcher) | `rusty-conduit` `7b77f3e`, `rusty-conduit-ssh` `b1d2a90`, `rusty-conduit-switch` `623d43b`, `rusty-conduit-gui` `ab9cb52` |
 | 4a — Retire the GUI's v1 runtime | `M-03` | `rusty-conduit-gui` `30b55e7` |
 | 4b — GUI IPC and runtime | `P-13`, `P-14`, `P-15` (relay caps and timeouts, typed `NotConnected`), `M-04` | `rusty-conduit-gui` `171db3c` |
+| Engine follow-ups | `F-03` (`shared_cli_flags!`), `F-04` (engine `reverse` module), `F-05` (`#[non_exhaustive]` option structs), `F-06` (compiled filter on direct dials), `F-07` (`PinnedRouting`), `F-08` (table-wide rule index), and dropping `with_mitm`'s unused flag; Divergence Ledger `M-23`–`M-28` | engine `702643d`, tag `v0.8.0`; consumers adopt it in goal `20261129-adopt-engine-v0-8-0` |
 
 Each repository's completed Goal Ledger, kept in its history, has the per-phase evidence and review.
 
@@ -48,7 +49,7 @@ Each repository's completed Goal Ledger, kept in its history, has the per-phase 
 
 ## 3. How to Pick Up a Follow-up
 
-Run `scripts/bootstrap.sh --check` first. Start one Goal Ledger per repository that owns the change, and commit only in that repository. Engine follow-ups (`F-03` to `F-08`) go through the engine-first release discipline above, so batch them into one engine release when practical. `F-01` and `F-02` need Windows and macOS builds and tests that the usual development machine cannot run; plan them around CI runners on those platforms.
+Run `scripts/bootstrap.sh --check` first. Start one Goal Ledger per repository that owns the change, and commit only in that repository. Any future engine change goes through the engine-first release discipline above. `F-01` and `F-02` need Windows and macOS builds and tests that the usual development machine cannot run; plan them around CI runners on those platforms.
 
 ### Operational notes (from the roadmap sessions)
 - **Starting a repository:** `scripts/bootstrap.sh --check` from the workspace root, then the `goal-ledger-resume` skill in the member repository (or draft a new ledger there).
@@ -62,22 +63,18 @@ Run `scripts/bootstrap.sh --check` first. Start one Goal Ledger per repository t
   cargo clippy --workspace --all-targets --locked -- -D warnings && cargo test --workspace --locked && python3 scripts/check-pure-rust-crypto.py && uv run -q --no-project --with pyyaml python3 scripts/validate-release-config.py && RUSTFLAGS="--cfg conduit_check_tauri_tray" cargo check -p rusty-conduit-gui --tests --features tauri/tray-icon --locked && CONDUIT_IPC_FIXTURES_DIR="$PWD/src-tauri/ui/src/lib" cargo test -p rusty-conduit-gui --lib --locked commands::tests::every_ && (cd src-tauri/ui && npm run check && npm test && npm run build) && git diff --exit-code -- src-tauri/ui/dist
   ```
 - **GUI manual UI checks without a browser tool:** headless Chrome with `--remote-debugging-port=9333` and a Node CDP script against `npx vite --port 5199` (mock mode). Read text with `textContent`, because CSS uppercases `innerText`. To count IPC calls, install a recording `window.__TAURI_INTERNALS__` before load whose `invoke` forwards to `mockInvoke` from `/src/lib/mock.ts`.
+- **Checking consumers against an unreleased engine:** in a scratch consumer worktree, put the patch in an untracked `.cargo/config.toml` (`[patch."https://github.com/jpbaking/rusty-conduit-engine"]` with `rusty-conduit-engine = { path = "…/rusty-conduit-engine" }`). `cargo --config <patch> clippy` loses the patch, because `clippy` is an external subcommand. Run the gate without `--locked` there and save the diff without `Cargo.lock`.
+- **Claude Code delegates:** a `claude` herdr delegate stops at a folder-trust prompt in a folder it has not been trusted in; trust the member repo once before delegating.
 - **Linux checks from macOS:** `docker run --rm -v <workspace>:/ws -w /ws/<repo> -e CARGO_TARGET_DIR=/tmp/target rust:1-bookworm sh -c 'rustup component add clippy && ...'`. The GUI crate needs WebKitGTK, so only its non-Tauri crates build there.
 
 ---
 
-## 4. Open Follow-ups (`F-01` – `F-12`)
+## 4. Open Follow-ups
 
 | ID | Priority | Repo | Origin | Summary |
 | :--- | :--- | :--- | :--- | :--- |
 | `F-01` | Medium | `rusty-conduit-ssh`, `rusty-conduit-gui` | `B-03` | macOS and Windows parent-death watchdogs for `ssh` children |
 | `F-02` | Medium | `rusty-conduit-gui` | `B-03` | Owner-only DACLs on Windows agent pipes and runtime directories |
-| `F-03` | Low | engine + 3 CLIs | `M-01`, `B-09` | Shared clap flag struct (`SHARED_FLAGS`) |
-| `F-04` | Low | engine, `rusty-conduit-ssh`, `rusty-conduit-gui` | `M-01` | Extract the duplicated `ReverseProxy` |
-| `F-05` | Low | engine | `M-01` | `#[non_exhaustive]` on public engine option structs |
-| `F-06` | Medium | engine | `P-09` | Compiled destination filter for direct dials |
-| `F-07` | Low | engine | `P-09` | `PinnedRouting` by value |
-| `F-08` | Low | engine | `P-09` | Index URL rules and mixed-kind rule lists |
 | `F-09` | Low | `rusty-conduit-ssh` | `P-12` | Brief hold during reconnects instead of failing dials |
 | `F-10` | Low | 3 CLIs | `M-05` | Docker BuildKit cache mounts and builder/runtime distro alignment |
 | `F-11` | Low | `rusty-conduit-gui` | `M-05` | Prebuilt `tauri-cli` in the release workflow |
@@ -92,34 +89,6 @@ Run `scripts/bootstrap.sh --check` first. Start one Goal Ledger per repository t
 - **State:** The GUI's `IsolatedAgentServer` creates its Windows named pipes with default `NULL` security attributes (`crates/conduit-openssh/src/agent_server.rs`), so other local accounts may be able to connect to the per-Tunnel SSH agent. Runtime directories have the same gap.
 - **Why deferred:** Same as `F-01`: no Windows build or test environment.
 - **Approach:** Create pipes and runtime directories with a security descriptor that grants access only to the current user's SID. Add a Windows test that a second account (or a restricted token) is refused.
-
-### `F-03` — Shared clap flag struct (`SHARED_FLAGS`)
-- **State:** The three CLIs still declare their shared flags separately. Each CLI's `tests/cli_contract.rs` locks the shared help texts, so drift is caught, not prevented.
-- **Why deferred:** It needs its own design: per-CLI environment-variable prefixes, `rusty-conduit-ssh` help-text variants, and `rusty-conduit-switch` deprecated aliases. The engine also has no `clap` dependency today (decision 1).
-- **Approach:** Decide where the struct lives (an engine `cli-support` addition that brings in `clap`, or a small shared crate), then migrate one CLI at a time with its contract test unchanged. Engine `v0.8.0` at the earliest; consumer deduplication only, no user-visible change.
-
-### `F-04` — Extract the duplicated `ReverseProxy`
-- **State:** `rusty-conduit-ssh` (`src/reverse.rs`) and the GUI (`crates/conduit-runtime/src/reverse.rs`) each keep their own reverse-proxy implementation.
-- **Why deferred:** Each copy is coupled to its consumer's configuration types; extraction needs an engine-level options type first.
-- **Approach:** Define an engine `ReverseProxy` with its own options struct, port one consumer, then the other. Engine `v0.8.0` at the earliest.
-
-### `F-05` — `#[non_exhaustive]` on public engine option structs
-- **State:** Not applied.
-- **Why deferred:** Before 1.0, minor releases may break the API anyway, and all four consumers are ours and pinned to tags. Applying it now turns about 28 `..Default::default()` struct literals into mutate-after-default code.
-- **Trigger:** Revisit at engine 1.0, or when the engine gets embedders outside this workspace.
-
-### `F-06` — Compiled destination filter for direct dials
-- **State:** The router checks the destination filter through `CompiledFilter`, but direct dials still scan the filter's domain lists once per dial (`rusty-conduit-engine/src/net.rs`). Recorded in the engine's `docs/TODO.md`.
-- **Approach:** Give `DialerOptions` a `CompiledFilter` and use it in the direct-dial path; add an equivalence test against the scanning check. Behavior-preserving; needs a Divergence Ledger entry only if any observable result changes.
-
-### `F-07` — `PinnedRouting` by value
-- **State:** Pinning still allocates one `Arc` per request.
-- **Why deferred:** It changes the public `RouteResolver::pin` signature, which every embedder implements, to save one allocation per request.
-- **Trigger:** Fold into the next breaking engine release; not worth a breaking release on its own.
-
-### `F-08` — Index URL rules and mixed-kind rule lists
-- **State:** Host-only rule runs are answered from an index (5,000 host rules route in about 75 ns), but `url_wildcard` / `url_regex` rules and mixed-kind rule lists are still evaluated rule by rule.
-- **Trigger:** Profile a large imported configuration that is heavy on URL rules first; index only if it shows up.
 
 ### `F-09` — Brief hold during reconnects in `rusty-conduit-ssh`
 - **State:** While the `ssh` child reconnects, `Socks5UpstreamDialer::connect` (`src/net.rs`) fails immediately, so requests during a short reconnect get errors. This optional part of `P-12` was not started.
