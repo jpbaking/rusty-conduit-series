@@ -2,7 +2,7 @@
 
 > **Scope:** Internal engineering record for the cross-repo optimization work on the `rusty-conduit-series` workspace and its five member repositories. For workspace setup and cross-repo rules, see [WORKSPACE.md](WORKSPACE.md) and [DOX.md](../DOX.md).
 >
-> **Status (2026-11-30):** Roadmap Phases 1–4b, and the follow-ups `F-01` to `F-08` are complete. `rusty-conduit-engine` `v0.8.0` (`702643d`) is released, and all four consumers pin `tag = "v0.8.0"`. What remains is the open follow-ups in [section 4](#4-open-follow-ups). The original findings, with file and line references from the review, are in Git history (`ff0f723`).
+> **Status (2026-11-30):** Roadmap Phases 1–4b and the follow-ups `F-01` to `F-08` are complete. `rusty-conduit-engine` `v0.8.0` (`702643d`) is released, and all four consumers pin `tag = "v0.8.0"`. What remains is the open follow-ups in [section 4](#4-open-follow-ups). The original findings, with file and line references from the review, are in Git history (`ff0f723`).
 
 ---
 
