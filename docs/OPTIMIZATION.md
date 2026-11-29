@@ -2,7 +2,7 @@
 
 > **Scope:** Internal engineering record for the cross-repo optimization work on the `rusty-conduit-series` workspace and its five member repositories. For workspace setup and cross-repo rules, see [WORKSPACE.md](WORKSPACE.md) and [DOX.md](../DOX.md).
 >
-> **Status (2026-11-30):** Roadmap Phases 1–4b, the engine follow-ups `F-03` to `F-08`, and the `rusty-conduit-ssh` part of `F-01` are complete. `rusty-conduit-engine` `v0.8.0` (`702643d`) is released, and all four consumers pin `tag = "v0.8.0"`. What remains is the open follow-ups in [section 4](#4-open-follow-ups). The original findings, with file and line references from the review, are in Git history (`ff0f723`).
+> **Status (2026-11-30):** Roadmap Phases 1–4b, and the follow-ups `F-01` to `F-08` are complete. `rusty-conduit-engine` `v0.8.0` (`702643d`) is released, and all four consumers pin `tag = "v0.8.0"`. What remains is the open follow-ups in [section 4](#4-open-follow-ups). The original findings, with file and line references from the review, are in Git history (`ff0f723`).
 
 ---
 
@@ -42,7 +42,8 @@
 | 4a — Retire the GUI's v1 runtime | `M-03` | `rusty-conduit-gui` `30b55e7` |
 | 4b — GUI IPC and runtime | `P-13`, `P-14`, `P-15` (relay caps and timeouts, typed `NotConnected`), `M-04` | `rusty-conduit-gui` `171db3c` |
 | Engine follow-ups | `F-03` (`shared_cli_flags!`), `F-04` (engine `reverse` module), `F-05` (`#[non_exhaustive]` option structs), `F-06` (compiled filter on direct dials), `F-07` (`PinnedRouting`), `F-08` (table-wide rule index), and dropping `with_mitm`'s unused flag; Divergence Ledger `M-23`–`M-28` | engine `702643d`, tag `v0.8.0`; consumers adopt it in goal `20261129-adopt-engine-v0-8-0` |
-| `F-01`, CLI part | `rusty-conduit-ssh` parent-death guard (`src/parent_death.rs`): Linux `PR_SET_PDEATHSIG`, macOS forked watchdog, Windows kill-on-close Job Object; `tests/parent_death.rs` verified on all three platforms | `rusty-conduit-ssh` `36c09bd` (goal `20261130-parent-death-watchdogs`) |
+| `F-01`, CLI | `rusty-conduit-ssh` parent-death guard (`src/parent_death.rs`): Linux `PR_SET_PDEATHSIG`, macOS forked watchdog, Windows kill-on-close Job Object; `tests/parent_death.rs` verified on all three platforms | `rusty-conduit-ssh` `36c09bd` (goal `20261130-parent-death-watchdogs`) |
+| `F-01` GUI, `F-02` | `conduit-openssh`: macOS forked watchdog in `orphan::guard_command` for the main `ssh` (Windows already used per-child Job Objects); `orphan::parent_kill_tests` on all three platforms; new `src/win_acl.rs` creates Windows agent pipes and runtime directories with a protected, current-user-only DACL, with read-back tests | `rusty-conduit-gui` `c484300` (goal `20261130-gui-orphan-guard-and-pipe-acls`) |
 
 Each repository's completed Goal Ledger, kept in its history, has the per-phase evidence and review.
 
@@ -50,7 +51,7 @@ Each repository's completed Goal Ledger, kept in its history, has the per-phase 
 
 ## 3. How to Pick Up a Follow-up
 
-Run `scripts/bootstrap.sh --check` first. Start one Goal Ledger per repository that owns the change, and commit only in that repository. Any future engine change goes through the engine-first release discipline above. `F-01` and `F-02` need Windows and macOS builds and tests that the usual development machine cannot run; plan them around CI runners on those platforms.
+Run `scripts/bootstrap.sh --check` first. Start one Goal Ledger per repository that owns the change, and commit only in that repository. Any future engine change goes through the engine-first release discipline above.
 
 ### Operational notes (from the roadmap sessions)
 - **Starting a repository:** `scripts/bootstrap.sh --check` from the workspace root, then the `goal-ledger-resume` skill in the member repository (or draft a new ledger there).
@@ -66,7 +67,8 @@ Run `scripts/bootstrap.sh --check` first. Start one Goal Ledger per repository t
 - **GUI manual UI checks without a browser tool:** headless Chrome with `--remote-debugging-port=9333` and a Node CDP script against `npx vite --port 5199` (mock mode). Read text with `textContent`, because CSS uppercases `innerText`. To count IPC calls, install a recording `window.__TAURI_INTERNALS__` before load whose `invoke` forwards to `mockInvoke` from `/src/lib/mock.ts`.
 - **Checking consumers against an unreleased engine:** in a scratch consumer worktree, put the patch in an untracked `.cargo/config.toml` (`[patch."https://github.com/jpbaking/rusty-conduit-engine"]` with `rusty-conduit-engine = { path = "…/rusty-conduit-engine" }`). `cargo --config <patch> clippy` loses the patch, because `clippy` is an external subcommand. Run the gate without `--locked` there and save the diff without `Cargo.lock`.
 - **Claude Code delegates:** a `claude` herdr delegate stops at a folder-trust prompt in a folder it has not been trusted in; trust the member repo once before delegating.
-- **Windows checks from macOS:** `ring` cannot be cross-checked for MSVC without the Windows SDK headers, so use MinGW: `brew install mingw-w64`, `rustup target add x86_64-pc-windows-gnu`, then `cargo clippy --all-targets --locked --target x86_64-pc-windows-gnu -- -D warnings`. This type-checks Windows-only code (`windows-sys` is the same API on both targets); running it still needs a Windows host or CI.
+- **Windows checks from macOS:** `ring` cannot be cross-checked for MSVC without the Windows SDK headers, so use MinGW: `brew install mingw-w64`, `rustup target add x86_64-pc-windows-gnu`, then `cargo clippy --all-targets --locked --target x86_64-pc-windows-gnu -- -D warnings`. This type-checks Windows-only code (`windows-sys` is the same API on both targets); running it still needs a Windows host or CI. Tests that compare SIDs must canonicalize them first: SDDL prints well-known accounts as aliases (GitHub's Windows runner is the built-in Administrator, `LA`).
+- **Windows phases:** push the goal branch with approval and open a draft PR, so GitHub's `windows-latest` job runs the new code before the Windows host does. The Windows host's agent starts in the workspace root and has no Goal Ledger skills, so its prompt must say to ignore the workspace ledger, `cd` into the member repo for every command, follow the phase file by hand (begin marker and close commit included), and not push; the user pushes its commits back.
 - **Linux checks from macOS:** `docker run --rm -v <workspace>:/ws -w /ws/<repo> -e CARGO_TARGET_DIR=/tmp/target rust:1-bookworm sh -c 'rustup component add clippy && ...'`. The GUI crate needs WebKitGTK, so only its non-Tauri crates build there.
 
 ---
@@ -75,21 +77,10 @@ Run `scripts/bootstrap.sh --check` first. Start one Goal Ledger per repository t
 
 | ID | Priority | Repo | Origin | Summary |
 | :--- | :--- | :--- | :--- | :--- |
-| `F-01` | Medium | `rusty-conduit-gui` | `B-03` | macOS and Windows parent-death watchdogs for `ssh` children (the CLI part is done) |
-| `F-02` | Medium | `rusty-conduit-gui` | `B-03` | Owner-only DACLs on Windows agent pipes and runtime directories |
 | `F-09` | Low | `rusty-conduit-ssh` | `P-12` | Brief hold during reconnects instead of failing dials |
 | `F-10` | Low | 3 CLIs | `M-05` | Docker BuildKit cache mounts and builder/runtime distro alignment |
 | `F-11` | Low | `rusty-conduit-gui` | `M-05` | Prebuilt `tauri-cli` in the release workflow |
 | `F-12` | Low | 3 CLIs | `M-05` | Shared CI and release workflow templates |
-
-### `F-01` — macOS and Windows parent-death watchdogs for `ssh` children
-- **State:** Done in `rusty-conduit-ssh` (`src/parent_death.rs`, see section 2). In the GUI, `conduit-openssh` (`src/orphan.rs`) still guards only Linux and sweeps stale `rc-*` runtime directories at startup. On macOS and Windows, a GUI `ssh` child still outlives a parent killed by `SIGKILL`, a crash, or the OOM killer, keeps its remote `-R` ports, and makes the next start fail with `ExitOnForwardFailure=yes`.
-- **Approach:** Reuse the CLI's proven designs. macOS: fork a watchdog between fork and exec (close fds >= 3 first, because std's exec-status pipe is among them; `setsid`; `kqueue` `NOTE_EXIT` on the parent and on `ssh`; `SIGTERM`, then `SIGKILL`). The forked watchdog carries the program's name, so `pkill -9` by name kills it too. Windows: a kill-on-close Job Object the process joins at startup. Cover both with a kill-the-parent test like the CLI's `tests/parent_death.rs`; the GUI's CI already runs on `windows-latest` and `macos-latest`.
-
-### `F-02` — Owner-only DACLs on Windows agent pipes and runtime directories
-- **State:** The GUI's `IsolatedAgentServer` creates its Windows named pipes with default `NULL` security attributes (`crates/conduit-openssh/src/agent_server.rs`), so other local accounts may be able to connect to the per-Tunnel SSH agent. Runtime directories have the same gap.
-- **Why deferred:** Same as `F-01`: no Windows build or test environment.
-- **Approach:** Create pipes and runtime directories with a security descriptor that grants access only to the current user's SID. Add a Windows test that a second account (or a restricted token) is refused.
 
 ### `F-09` — Brief hold during reconnects in `rusty-conduit-ssh`
 - **State:** While the `ssh` child reconnects, `Socks5UpstreamDialer::connect` (`src/net.rs`) fails immediately, so requests during a short reconnect get errors. This optional part of `P-12` was not started.
