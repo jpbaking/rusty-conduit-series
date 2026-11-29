@@ -3,8 +3,13 @@
 
 Usage: python3 scripts/check-workspace.py
 
-1. Engine pin: the four consumers pin the same rusty-conduit-engine tag, and the GUI
-   docs and workflows name that tag. Skipped when the member repos are not cloned.
+1. Engine pin: the four consumers pin rusty-conduit-engine identically, by tag
+   (`tag = "vX.Y.Z"`) or, while the engine is untagged, by commit (`rev = "<sha>"`). The GUI
+   docs and workflows name that pin: with a tag pin, the first version after
+   rusty-conduit-engine on a line must be that tag; with a commit pin, every commit hash on such a line
+   must be the pinned commit (full or abbreviated, at least 7 hex digits), at least one line
+   must name it, and versions (for example the tag the pin will move to) are allowed.
+   Skipped when the member repos are not cloned.
 2. Site diagrams: site/img/ matches the output of scripts/site-diagrams.py.
 3. Markdown links: relative links in README.md, docs/*.md and examples/**/*.md resolve.
 
@@ -24,8 +29,11 @@ GUI_DOCS = (
     "rusty-conduit-gui/.github/workflows/ci.yml",
     "rusty-conduit-gui/.github/workflows/release.yml",
 )
-PIN = re.compile(r'rusty-conduit-engine\s*=\s*\{[^}]*\btag\s*=\s*"(v\d+\.\d+\.\d+)"')
+PIN = re.compile(
+    r'rusty-conduit-engine\s*=\s*\{[^}]*\b(?:tag\s*=\s*"(v\d+\.\d+\.\d+)"|rev\s*=\s*"([0-9a-f]{7,40})")'
+)
 DOC_TAG = re.compile(r"rusty-conduit-engine.*?\b(v\d+\.\d+\.\d+)\b")
+DOC_REV = re.compile(r"\b[0-9a-f]{7,40}\b")
 LINK = re.compile(r"\]\(([^)\s]+)\)")
 SCHEME = re.compile(r"^[a-z]+:")
 
@@ -47,9 +55,9 @@ def check_engine_pin():
         rel = path.relative_to(ROOT).as_posix()
         match = PIN.search(path.read_text(encoding="utf-8"))
         if match:
-            tags[rel] = match.group(1)
+            tags[rel] = match.group(1) or match.group(2)
         else:
-            errors.append(f"{rel}: no rusty-conduit-engine tag pin found")
+            errors.append(f"{rel}: no rusty-conduit-engine tag or rev pin found")
     if errors:
         return fail(["FAIL engine pin"] + errors)
     expected = tags[f"{CONSUMERS[0]}/Cargo.toml"]
@@ -59,6 +67,7 @@ def check_engine_pin():
         for rel, tag in tags.items():
             if tag != expected:
                 errors.append(f"{rel}: found {tag}, expected {expected}")
+    by_rev = not expected.startswith("v")
     doc_lines = 0
     for rel in GUI_DOCS:
         path = ROOT / rel
@@ -66,12 +75,17 @@ def check_engine_pin():
             errors.append(f"{rel}: missing")
             continue
         for number, line in enumerate(path.read_text(encoding="utf-8").splitlines(), 1):
-            match = DOC_TAG.search(line)
-            if not match:
+            if "rusty-conduit-engine" not in line:
+                continue
+            found = DOC_REV.findall(line) if by_rev else DOC_TAG.findall(line)[:1]
+            if not found:
                 continue
             doc_lines += 1
-            if match.group(1) != expected:
-                errors.append(f"{rel}:{number}: found {match.group(1)}, expected {expected}")
+            for value in found:
+                if (by_rev and not expected.startswith(value)) or (not by_rev and value != expected):
+                    errors.append(f"{rel}:{number}: found {value}, expected {expected}")
+    if by_rev and doc_lines == 0:
+        errors.append(f"GUI docs and workflows: none names the pinned commit {expected[:7]}")
     if errors:
         return fail(["FAIL engine pin"] + errors)
     print(f"OK engine pin {expected} ({len(CONSUMERS)} consumers, {doc_lines} doc lines)")

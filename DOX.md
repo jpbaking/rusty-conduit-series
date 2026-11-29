@@ -232,7 +232,7 @@ When the owning doc lies inside a nested root, make the update there — but say
   2. Record any behavior change in `rusty-conduit-engine/docs/DIVERGENCE-LEDGER.md`.
   3. Bump the engine version and create an annotated tag `vX.Y.Z` in the engine repo whose message holds the release notes: `git tag -a vX.Y.Z -F notes.md`, where `notes.md` is a subject line `rusty-conduit-engine vX.Y.Z`, a blank line, then one bullet per change, citing its divergence-ledger ID. Pushing the tag runs the engine's `release.yml`, which re-verifies the crate and creates the GitHub Release from the notes.
   4. In each consumer, bump the `tag`, refresh `Cargo.lock`, update every doc or comment that names the engine version, and pass its verification.
-  5. Pin every consumer to the same engine tag unless the user says otherwise.
+  5. Pin every consumer to the same engine tag unless the user says otherwise; while the engine is untagged between releases, pin them all to the same commit (`rev = "<full sha>"`) and re-pin to the tag at release.
 - **Testing an unreleased engine.** To build a consumer against the local engine, add a `[patch."https://github.com/jpbaking/rusty-conduit-engine"]` entry pointing at `../rusty-conduit-engine` in a gitignored `.cargo/config.toml` inside that consumer. Never commit that file, or a `Cargo.lock` resolved against it.
 - **Releases are tag-driven.** Each repo's `release.yml` runs on `v*` tags; pushing to `main` runs CI only. Push a tag only when the user asks.
 
@@ -261,7 +261,7 @@ When the user requests a durable behavior change, record it here or in the relev
 - **Workspace consistency check** — engine-pin agreement across consumers and GUI docs, generated-diagram freshness, and relative Markdown links; runs in CI. Start: `scripts/check-workspace.py`. Files: `.github/workflows/check.yml`.
 - **Runnable examples** — Compose projects and their smoke test, including HAProxy scale-out. Detail in ./examples.
 - **Shared proxy engine** — HTTP/HTTPS and SOCKS engines, routing, upstream dialers, and MITM, used by every product. Start: `rusty-conduit-engine/src/lib.rs`. Detail in ./rusty-conduit-engine.
-- **Engine version pin** — the engine tag each consumer builds against. Start: `rusty-conduit-engine/Cargo.toml`. Files: `rusty-conduit/Cargo.toml`, `rusty-conduit-ssh/Cargo.toml`, `rusty-conduit-switch/Cargo.toml`, `rusty-conduit-gui/Cargo.toml`.
+- **Engine version pin** — the engine tag (or, between releases, commit) each consumer builds against. Start: `rusty-conduit-engine/Cargo.toml`. Files: `rusty-conduit/Cargo.toml`, `rusty-conduit-ssh/Cargo.toml`, `rusty-conduit-switch/Cargo.toml`, `rusty-conduit-gui/Cargo.toml`.
 - **Product CLIs and GUI** — direct proxy, SSH-tunnel proxy, rule-switching proxy, and the desktop app over all of them. Detail in ./rusty-conduit, ./rusty-conduit-ssh, ./rusty-conduit-switch, and ./rusty-conduit-gui.
 
 ## Child DOX Index

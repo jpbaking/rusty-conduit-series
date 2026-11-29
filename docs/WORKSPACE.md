@@ -48,7 +48,8 @@ The script is safe to re-run. It never touches a repo with uncommitted changes,
 never switches branches, and never changes a remote.
 
 Run `python3 scripts/check-workspace.py` to check that every consumer pins the
-same engine tag, the site diagrams are current, and the docs' relative links
+same engine tag (or, while the engine is untagged, the same commit with `rev`) and
+the GUI docs name it, the site diagrams are current, and the docs' relative links
 resolve.
 
 ## Working with agents
