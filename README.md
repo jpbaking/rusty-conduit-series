@@ -28,7 +28,7 @@
 | Run a local HTTP/SOCKS proxy, with logging, allow/block lists, or HTTPS inspection | [**rusty-conduit**](https://github.com/jpbaking/rusty-conduit) | [Releases](https://github.com/jpbaking/rusty-conduit/releases) · `ghcr.io/jpbaking/rusty-conduit:2` |
 | Send everything through an SSH server (bastion, homelab, cloud VM), or let that server egress through you | [**rusty-conduit-ssh**](https://github.com/jpbaking/rusty-conduit-ssh) | [Releases](https://github.com/jpbaking/rusty-conduit-ssh/releases) · `ghcr.io/jpbaking/rusty-conduit-ssh:2` |
 | Route each connection by rules to different upstream proxies, with failover and hot reload | [**rusty-conduit-switch**](https://github.com/jpbaking/rusty-conduit-switch) | [Releases](https://github.com/jpbaking/rusty-conduit-switch/releases) · `ghcr.io/jpbaking/rusty-conduit-switch:2` |
-| Do all of the above from a tray app, with saved Proxies and SSH Tunnels | [**Rusty Conduit GUI**](https://github.com/jpbaking/rusty-conduit-gui) *(beta)* | [Releases](https://github.com/jpbaking/rusty-conduit-gui/releases): `.dmg`, `.msi`/`.exe`, `.deb`, `.rpm`, `.AppImage` |
+| Do all of the above from a tray app, with saved Proxies and SSH Tunnels | [**Rusty Conduit GUI**](https://github.com/jpbaking/rusty-conduit-gui) | [Releases](https://github.com/jpbaking/rusty-conduit-gui/releases): `.dmg`, `.msi`/`.exe`, `.deb`, `.rpm`, `.AppImage` |
 | Embed the engine in your own Rust program | [**rusty-conduit-engine**](https://github.com/jpbaking/rusty-conduit-engine) | Git dependency pinned to a release tag |
 
 All five are BSD-3-Clause and share one engine, so a fix lands in every tool at once.

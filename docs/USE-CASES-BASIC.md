@@ -145,7 +145,7 @@ The output is commented TOML. Browser-only items such as PAC scripts are skipped
 
 ## 7. Do it all from a tray icon
 
-**Tool:** [Rusty Conduit GUI](https://github.com/jpbaking/rusty-conduit-gui) *(beta)*
+**Tool:** [Rusty Conduit GUI](https://github.com/jpbaking/rusty-conduit-gui)
 
 The desktop app saves **Proxies** (local listeners) and **Tunnels** (SSH connections, including multi-hop jump chains and port forwards) and runs, autostarts, and reconnects them for you. A Proxy's traffic can go direct, through an upstream proxy or a Tunnel, or wherever **Auto Switch** rules send it, and its Route Tester shows which rule a host would match. Secrets stay in an encrypted vault, and the app never reads or writes `~/.ssh`. It imports and exports the CLIs' `config.toml` files, so a setup can move between the app and a server.
 
