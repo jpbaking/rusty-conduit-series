@@ -2,9 +2,11 @@
 
 > **Scope:** Internal engineering record for the cross-repo optimization work on the `rusty-conduit-series` workspace and its five member repositories. For workspace setup and cross-repo rules, see [WORKSPACE.md](WORKSPACE.md) and [DOX.md](../DOX.md).
 >
-> **Status (2026-11-30):** Roadmap Phases 1–4b and the follow-ups `F-01` to `F-08` are complete. `rusty-conduit-engine` `v0.8.0` (`702643d`) is released, and all four consumers pin `tag = "v0.8.0"`. What remains is the open follow-ups in [section 4](#4-open-follow-ups).
+> **Status (2026-11-30):** Roadmap Phases 1–4b and the follow-ups `F-01` to `F-09`, `F-11`, and `F-12` are complete. `rusty-conduit-engine` `v0.8.0` (`702643d`) is released, and all four consumers pin `tag = "v0.8.0"`. Only `F-10` remains open ([section 4](#4-open-follow-ups)).
 >
-> **Unreleased:** `F-01` and `F-02` are on `main` but in no release yet: `rusty-conduit-ssh` `36c09bd` is one commit past `v2.4.0`, and `rusty-conduit-gui` `c484300` is one commit past `v0.2.0-beta.9`. Releasing them (version bump, tag, release workflow) is a separate decision for the user; check `git log <latest tag>..main` in each repo first, in case more has landed since. The original findings, with file and line references from the review, are in Git history (`ff0f723`).
+> **Not pushed yet:** `F-09`, `F-11`, and `F-12` are committed on each repo's local `main` only. Push in this order, because each step resolves the one before it on GitHub: (1) `rusty-conduit-engine` `171df61` (the shared workflows; the CLIs' CI cannot start until it is on GitHub), (2) `rusty-conduit` `d97249b`, `rusty-conduit-ssh` `299cc8a`, `rusty-conduit-switch` `2133189`, and `rusty-conduit-gui` `c0c61c1`, (3) this workspace, whose `check.yml` clones the members from GitHub and fails the shared-workflow check until step 2 is pushed.
+>
+> **Unreleased:** `rusty-conduit-ssh` is two commits past `v2.4.0` (`F-01`, then `F-09` with `F-12`), and `rusty-conduit-gui` is two commits past `v0.2.0-beta.9` (`F-01`/`F-02`, then `F-11`). `F-11` and `F-12` change only CI and release workflows, so `rusty-conduit`, `rusty-conduit-switch`, and the engine need no release for them. Releasing (version bump, tag, release workflow) is a separate decision for the user; check `git log <latest tag>..main` in each repo first, in case more has landed since. The first tagged release of each CLI is also the first real run of the shared `cli-release.yml`. The original findings, with file and line references from the review, are in Git history (`ff0f723`).
 
 ---
 
@@ -19,7 +21,8 @@
 1. **Shared CLI, test, and importer code lives behind opt-in engine features, not in a sixth repository.** `cli-support` (`fdlimit`, `preflight`, `shutdown_signal`, `app_version!`, shared `[mitm]` / `[logging]` file sections), `test-support`, and `import` (the AirSwitch / ZeroOmega / SwitchyOmega `.bak` importer). Default engine builds stay free of CLI dependencies, and the engine has no normal `clap` or `toml` dependency: `cli-support` needs only `rlimit`, `libc`, and tokio `signal`, and its `shared_cli_flags!` macro expands against each CLI's own `clap` (`clap` is an engine dev-dependency, for the macro's test).
 2. **Passive upstream cooldown on failover chains**, 3 s by default, `0s` disables. A failed primary in a multi-target chain is skipped during the window, with one probe once it ends. Single-target routes never skip, and nothing is cached.
 3. **The GUI runs only the v2 Proxy/Tunnel stack.** The one-way v1 → v2 data migration (`migrate_v2.rs`, `migration.rs`) stays, so old saves still load.
-4. **The GUI's Rust ↔ TypeScript IPC contract is hand-written and checked**, not generated (no `specta` or `ts-rs`). `src-tauri/ui/src/lib/commands.ts` maps every command to its result type; a Rust test keeps it in step with the command registry; CI type-checks real IPC responses against it.
+4. **One CI and release pipeline for the three CLIs, hosted in the engine.** `rusty-conduit-engine/.github/workflows/cli-ci.yml` and `cli-release.yml` are `workflow_call`-only; each CLI's `ci.yml` and `release.yml` call them at one full commit SHA, the same in all three (`scripts/check-workspace.py` checks it). A pipeline change lands in the engine, is pushed, and then the pin is bumped in all three CLIs together; it needs no engine release. The GUI keeps its own workflows.
+5. **The GUI's Rust ↔ TypeScript IPC contract is hand-written and checked**, not generated (no `specta` or `ts-rs`). `src-tauri/ui/src/lib/commands.ts` maps every command to its result type; a Rust test keeps it in step with the command registry; CI type-checks real IPC responses against it.
 
 ### Declined during execution (do not re-propose without new evidence)
 | Proposal (original ID) | Why it was declined |
@@ -30,6 +33,7 @@
 | `tauri.conf.json` `beforeDevCommand` / `beforeBuildCommand` (`M-05`) | `release.yml` builds the frontend in its own step, and `npm run dev` is the browser mock mode. |
 | Capture the port when `OpenSshSupervisor::start` gets `socks_port == 0` (`B-03`) | Unreachable: `TunnelManager` always resolves a real port first. |
 | `aho-corasick` dependency and pre-resolved per-rule counters (`P-09`) | No new dependencies; keyword rules keep their substring scan; the counter change was skipped as not worth it. |
+| `taiki-e/install-action` for the GUI's Tauri CLI (`F-11`) | It has no `tauri-cli` manifest, and Tauri's binstall metadata expects a `.tgz` for `aarch64-apple-darwin` while the release ships a `.zip`, so `macos-latest` would compile from source. The npm `@tauri-apps/cli` is used instead. |
 
 ---
 
@@ -45,6 +49,9 @@
 | 4b — GUI IPC and runtime | `P-13`, `P-14`, `P-15` (relay caps and timeouts, typed `NotConnected`), `M-04` | `rusty-conduit-gui` `171db3c` |
 | Engine follow-ups | `F-03` (`shared_cli_flags!`), `F-04` (engine `reverse` module), `F-05` (`#[non_exhaustive]` option structs), `F-06` (compiled filter on direct dials), `F-07` (`PinnedRouting`), `F-08` (table-wide rule index), and dropping `with_mitm`'s unused flag; Divergence Ledger `M-23`–`M-28` | engine `702643d`, tag `v0.8.0`; consumers adopt it in goal `20261129-adopt-engine-v0-8-0` |
 | `F-01`, CLI | `rusty-conduit-ssh` parent-death guard (`src/parent_death.rs`): Linux `PR_SET_PDEATHSIG`, macOS forked watchdog, Windows kill-on-close Job Object; `tests/parent_death.rs` verified on all three platforms | `rusty-conduit-ssh` `36c09bd` (goal `20261130-parent-death-watchdogs`) |
+| `F-09` | `rusty-conduit-ssh`: while the supervisor reconnects, a dial waits for `Ready` within its connect timeout (wait and SOCKS handshake share one deadline) and fails at once once the supervisor has stopped; unit and integration tests; advanced guide table | `rusty-conduit-ssh` `299cc8a` (goal `20261130-reconnect-hold-and-shared-workflows`) |
+| `F-11` | `rusty-conduit-gui`: `@tauri-apps/cli` `2.12.6` pinned exactly as a UI dev dependency; `release.yml` and `docs/RELEASING.md` run `src-tauri/ui/node_modules/.bin/tauri` instead of `cargo install tauri-cli` | `rusty-conduit-gui` `c0c61c1` (goal `20261130-tauri-cli-from-npm`) |
+| `F-12` | Engine `cli-ci.yml` / `cli-release.yml` (binary name as the only input, `CARGO_NET_GIT_FETCH_WITH_CLI`, per-job permissions); the three CLIs call them at `171df61`; `check-workspace.py` checks the pins agree | engine `171df61` (goal `20261130-cli-workflow-templates`), `rusty-conduit` `d97249b`, `rusty-conduit-ssh` `299cc8a`, `rusty-conduit-switch` `2133189` (goal `20261130-shared-cli-workflows` in each CLI) |
 | `F-01` GUI, `F-02` | `conduit-openssh`: macOS forked watchdog in `orphan::guard_command` for the main `ssh` (Windows already used per-child Job Objects); `orphan::parent_kill_tests` on all three platforms; new `src/win_acl.rs` creates Windows agent pipes and runtime directories with a protected, current-user-only DACL, with read-back tests | `rusty-conduit-gui` `c484300` (goal `20261130-gui-orphan-guard-and-pipe-acls`) |
 
 Each repository's completed Goal Ledger, kept in its history, has the per-phase evidence and review.
@@ -57,8 +64,9 @@ Run `scripts/bootstrap.sh --check` first. Start one Goal Ledger per repository t
 
 ### Operational notes (from the roadmap sessions)
 - **Starting a repository:** `scripts/bootstrap.sh --check` from the workspace root, then the `goal-ledger-resume` skill in the member repository (or draft a new ledger there).
-- **Executor:** the `herdr-subagent` skill with opencode. Ornith apex (`remote-lm/ornith-1.5-35b-a3b-apex-mtp`) is opencode's default model: `herdr-subagent.sh spawn <name> opencode --cwd <member repo>`. Neon medium needs `--env 'OPENCODE_CONFIG_CONTENT={"model":"cliproxyapi/neon",...}' -- --standalone`.
-- **Coaching a small executor:** the planner implements and checks each phase in a scratch worktree (`git worktree add --detach /tmp/<scratch>`, its own `CARGO_TARGET_DIR`, a symlinked `node_modules`), saves the diff as a patch, and writes each sub-task as `git apply --include=<path> <patch>` plus a check. Review is `git diff <executor close commit> <scratch commit> -- . ':!.goal-ledger'` (empty means identical) plus re-running the phase's `## Verify`. One sub-task per turn; review every turn. Seen so far: miscounted test lines, duplicated ledger blocks, `Owner` values the validator rejects, missed errors in unexpected files, an amended close commit, and log lines inserted above earlier entries.
+- **Executor:** the `herdr-subagent` skill with opencode. Nemotron (`remote-lm/nvidia-nemotron-3.5-bolt-74b-a9b-24gb`) is opencode's default model: `herdr-subagent.sh spawn <name> opencode --cwd <member repo>`. Other models (Ornith apex `remote-lm/ornith-1.5-35b-a3b-apex-mtp`, Neon `cliproxyapi/neon`) need `--env 'OPENCODE_CONFIG_CONTENT={"model":"<provider>/<model>"}' -- --standalone`.
+- **Coaching a small executor:** the planner implements and checks each phase in a scratch worktree (`git worktree add --detach /tmp/<scratch>`, its own `CARGO_TARGET_DIR`, a symlinked `node_modules`), saves the diff as a patch, and writes each sub-task as `git apply --include=<path> <patch>` plus a check. Review is `git diff <executor close commit> <scratch commit> -- . ':!.goal-ledger'` (empty means identical) plus re-running the phase's `## Verify`. One sub-task per turn; review every turn. Seen so far: miscounted test lines, duplicated ledger blocks, `Owner` values the validator rejects, missed errors in unexpected files, an amended close commit, and log lines inserted above earlier entries (Ornith); skipped begin and close commits, `Status: completed`, a blank line inside the trailer block, empty `## Evidence`, and writing the phase mirror into the planner-only `Goal status` line (Nemotron). Nemotron's file changes always matched the scratch commit. What fixed its bookkeeping: prepared commit message files (`git commit -F <file>`), and a prompt that names each ledger edit, including "never edit `Goal status`; the mirror is your line under `## Phases`". Run the validator after every phase, not only at Gate D.
+- **Linting workflows:** `docker run --rm -v "$PWD:/repo" --workdir /repo rhysd/actionlint:1.7.7 .github/workflows/*.yml`. Version 1.7.7 does not know the `windows-11-arm` runner label, so add `-ignore 'label "windows-11-arm" is unknown'` where it is used; the GUI's `release.yml` also needs `-ignore SC2086` for its intentional `$RUST_TARGETS` / `$STAGE_ARGS` word splitting.
 - **opencode in a member repository:** its shell may start in the workspace root even with `--cwd`, and then reads the workspace's own ledger. Tell it to start every command with `cd <member repo> && ` and to use absolute paths.
 - **Waiting on a delegate:** wait on the exact report path that `herdr-subagent.sh prompt` prints, never a glob or the newest file; an older report makes the wait return at once.
 - **Merge pattern:** `goal-ledger(complete)` on the goal branch, then `git merge --squash` into `main` as one commit with the `Goal-ID` trailer, then delete the goal branch. Push only when asked, and never automate a squash of a pushed branch.
@@ -79,24 +87,9 @@ Run `scripts/bootstrap.sh --check` first. Start one Goal Ledger per repository t
 
 | ID | Priority | Repo | Origin | Summary |
 | :--- | :--- | :--- | :--- | :--- |
-| `F-09` | Low | `rusty-conduit-ssh` | `P-12` | Brief hold during reconnects instead of failing dials |
 | `F-10` | Low | 3 CLIs | `M-05` | Docker BuildKit cache mounts and builder/runtime distro alignment |
-| `F-11` | Low | `rusty-conduit-gui` | `M-05` | Prebuilt `tauri-cli` in the release workflow |
-| `F-12` | Low | 3 CLIs | `M-05` | Shared CI and release workflow templates |
-
-### `F-09` — Brief hold during reconnects in `rusty-conduit-ssh`
-- **State:** While the `ssh` child reconnects, `Socks5UpstreamDialer::connect` (`src/net.rs`) fails immediately, so requests during a short reconnect get errors. This optional part of `P-12` was not started.
-- **Approach:** Wait for `TunnelState::Ready`, bounded by the request's connect timeout, before failing. Keep the current immediate failure when the tunnel is stopped rather than reconnecting.
 
 ### `F-10` — Docker BuildKit cache mounts and builder/runtime distro alignment
 - **State:** The CLI Dockerfiles build in `rust:1-bookworm` and run on `ubuntu:26.04`, without BuildKit cargo cache mounts.
-- **Why deferred:** Low value today. The CI Docker job already uses the GitHub Actions layer cache, and binaries built against bookworm's older glibc run on the newer runtime.
+- **Why deferred:** Low value today. The CI Docker job (now in the engine's shared `cli-ci.yml`) already uses the GitHub Actions layer cache, and binaries built against bookworm's older glibc run on the newer runtime.
 - **Trigger:** Revisit if engine tag bumps make Docker builds slow (cold rebuilds of the dependency tree), or if the glibc gap ever breaks a binary.
-
-### `F-11` — Prebuilt `tauri-cli` in the GUI release workflow
-- **State:** `rusty-conduit-gui/.github/workflows/release.yml` still runs a pinned `cargo install tauri-cli`. `Swatinem/rust-cache` caches `~/.cargo/bin`, so it is cheap after the first run.
-- **Trigger:** Switch to `taiki-e/install-action` or `@tauri-apps/cli` from `node_modules` if cache misses make releases slow.
-
-### `F-12` — Shared CI and release workflow templates for the CLIs
-- **State:** Not started. Each CLI now enforces the tag-vs-`Cargo.toml` guard and the pure-Rust crypto check in its own workflows, so a shared template would reduce maintenance only.
-- **Approach:** A reusable workflow (`workflow_call`) in one repository, called by the three CLIs, covering lint, test, the crypto check, the tag guard, and `CARGO_NET_GIT_FETCH_WITH_CLI=true`.

@@ -49,8 +49,9 @@ never switches branches, and never changes a remote.
 
 Run `python3 scripts/check-workspace.py` to check that every consumer pins the
 same engine tag (or, while the engine is untagged, the same commit with `rev`) and
-the GUI docs name it, the site diagrams are current, and the docs' relative links
-resolve.
+the GUI docs name it, that the three CLIs' CI and release workflows call the
+engine's shared `cli-ci.yml` and `cli-release.yml` at the same full commit SHA,
+that the site diagrams are current, and that the docs' relative links resolve.
 
 ## Working with agents
 

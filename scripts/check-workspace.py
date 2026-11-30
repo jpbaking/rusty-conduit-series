@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Check workspace consistency: engine pins, generated site diagrams, and Markdown links.
+"""Check workspace consistency: engine pins, shared CLI workflow pins, site diagrams, and links.
 
 Usage: python3 scripts/check-workspace.py
 
@@ -10,8 +10,10 @@ Usage: python3 scripts/check-workspace.py
    must be the pinned commit (full or abbreviated, at least 7 hex digits), at least one line
    must name it, and versions (for example the tag the pin will move to) are allowed.
    Skipped when the member repos are not cloned.
-2. Site diagrams: site/img/ matches the output of scripts/site-diagrams.py.
-3. Markdown links: relative links in README.md, docs/*.md and examples/**/*.md resolve.
+2. Shared CLI workflows: each CLI's ci.yml and release.yml call the engine's cli-ci.yml and
+   cli-release.yml, all six at the same full commit SHA. Skipped when the CLIs are not cloned.
+3. Site diagrams: site/img/ matches the output of scripts/site-diagrams.py.
+4. Markdown links: relative links in README.md, docs/*.md and examples/**/*.md resolve.
 
 Prints one line per check and exits 0 only when no check failed.
 """
@@ -23,6 +25,7 @@ from pathlib import Path
 
 ROOT = Path(__file__).resolve().parent.parent
 CONSUMERS = ("rusty-conduit", "rusty-conduit-ssh", "rusty-conduit-switch", "rusty-conduit-gui")
+CLI_WORKFLOWS = {"ci.yml": "cli-ci.yml", "release.yml": "cli-release.yml"}
 GUI_DOCS = (
     "rusty-conduit-gui/README.md",
     "rusty-conduit-gui/docs/RELEASING.md",
@@ -34,6 +37,8 @@ PIN = re.compile(
 )
 DOC_TAG = re.compile(r"rusty-conduit-engine.*?\b(v\d+\.\d+\.\d+)\b")
 DOC_REV = re.compile(r"\b[0-9a-f]{7,40}\b")
+USES = re.compile(r"uses:\s*jpbaking/rusty-conduit-engine/\.github/workflows/([\w.-]+)@(\S+)")
+SHA = re.compile(r"^[0-9a-f]{40}$")
 LINK = re.compile(r"\]\(([^)\s]+)\)")
 SCHEME = re.compile(r"^[a-z]+:")
 
@@ -92,6 +97,37 @@ def check_engine_pin():
     return True
 
 
+def check_workflow_pin():
+    paths = [
+        (ROOT / cli / ".github" / "workflows" / caller, template)
+        for cli in CONSUMERS[:3]
+        for caller, template in CLI_WORKFLOWS.items()
+    ]
+    if not all(path.is_file() for path, _ in paths):
+        print("SKIP shared CLI workflows: member repos not cloned (run scripts/bootstrap.sh)")
+        return True
+    pins = {}
+    errors = []
+    for path, template in paths:
+        rel = path.relative_to(ROOT).as_posix()
+        calls = USES.findall(path.read_text(encoding="utf-8"))
+        if [name for name, _ in calls] != [template]:
+            errors.append(f"{rel}: expected one call to the engine's {template}, found {calls or 'none'}")
+            continue
+        ref = calls[0][1]
+        if not SHA.match(ref):
+            errors.append(f"{rel}: {template}@{ref} is not a full commit SHA")
+            continue
+        pins[rel] = ref
+    if len(set(pins.values())) > 1:
+        errors += [f"{rel}: pins {ref}" for rel, ref in pins.items()]
+        errors.append("all six calls must pin the same rusty-conduit-engine commit")
+    if errors:
+        return fail(["FAIL shared CLI workflows"] + errors)
+    print(f"OK shared CLI workflows {next(iter(pins.values()))[:12]} ({len(pins)} calls)")
+    return True
+
+
 def check_site_diagrams():
     generate = subprocess.run(
         [sys.executable, "scripts/site-diagrams.py"], cwd=ROOT, capture_output=True, text=True
@@ -131,7 +167,12 @@ def check_markdown_links():
 
 
 def main():
-    results = [check_engine_pin(), check_site_diagrams(), check_markdown_links()]
+    results = [
+        check_engine_pin(),
+        check_workflow_pin(),
+        check_site_diagrams(),
+        check_markdown_links(),
+    ]
     return 0 if all(results) else 1
 
 
